@@ -1,0 +1,73 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>GCP GPU Comparison</title>
+<style>
+  html,body{margin:0;background:#07060f;color:#f2f1f8;font-family:"Ubuntu Sans","Noto Sans","DejaVu Sans",sans-serif}
+  .wrap{width:1760px;padding:44px 48px 36px;box-sizing:border-box;position:relative;overflow:hidden}
+  .glow{position:absolute;width:700px;height:700px;border-radius:50%;filter:blur(120px);opacity:.22;z-index:0}
+  .g1{background:#8b5cf6;top:-300px;left:-200px}.g2{background:#14b8a6;bottom:-350px;right:-200px}
+  .content{position:relative;z-index:1}
+  .kicker{font-size:13px;letter-spacing:3px;color:#a9a6c2;font-weight:600}
+  h1{margin:6px 0 4px;font-size:36px;background:linear-gradient(90deg,#fff,#c4b5fd 55%,#67e8f9);-webkit-background-clip:text;color:transparent}
+  .sub{color:#c9c6e0;font-size:15px;margin-bottom:22px}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;border:1px solid #2a2740;border-radius:14px;overflow:hidden}
+  th{background:#15132a;color:#a9a6c2;text-align:left;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;padding:12px 12px;border-bottom:1px solid #2a2740}
+  td{padding:10px 12px;border-bottom:1px solid #1d1b30;vertical-align:top;line-height:1.35}
+  tr:last-child td{border-bottom:none}
+  tbody tr:nth-child(even) td{background:rgba(255,255,255,.02)}
+  .gpu{font-weight:700;font-size:15px;white-space:nowrap}
+  .arch{color:#a9a6c2;font-size:12px}
+  .mono{font-family:"Ubuntu Sans Mono","Noto Sans Mono","DejaVu Sans Mono",monospace;font-size:12px;color:#d6d3ea}
+  .na{color:#5d5a78;font-style:italic}
+  .tier{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.5px}
+  .t-front{background:#3b1d6e;color:#d8c7ff}.t-train{background:#1d3a6e;color:#bcd6ff}
+  .t-inf{background:#0f4a45;color:#a6f3e6}.t-legacy{background:#4a3a12;color:#ffe3a1}
+  .sec td{background:#100e20 !important;color:#8f8cab;font-size:12px;letter-spacing:2px;font-weight:700;padding:8px 12px}
+  .you td{background:rgba(118,185,0,.10) !important}
+  .you td:first-child{box-shadow:inset 4px 0 0 #76b900}
+  .badge{background:#76b900;color:#081200;font-size:10px;font-weight:800;padding:2px 6px;border-radius:4px;margin-left:6px;letter-spacing:.5px}
+  .warn{color:#ffb86b;font-size:12px}
+  .notes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+  .card{background:#100e20;border:1px solid #2a2740;border-radius:12px;padding:14px 16px;font-size:13.5px;color:#c9c6e0;line-height:1.45}
+  .card b{color:#f2f1f8}
+  .card h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;color:#a9a6c2}
+  .foot{margin-top:14px;font-size:12px;color:#6f6c8a}
+</style></head>
+<body><div class="wrap"><div class="glow g1"></div><div class="glow g2"></div><div class="content">
+<div class="kicker">GOOGLE CLOUD · COMPUTE ENGINE · GPU QUOTA</div>
+<h1>GPU models compared: series, use case and quota metrics</h1>
+<div class="sub">GPU quota is <b>regional</b> and also capped by the global <span class="mono">GPUS_ALL_REGIONS</span> quota. Standard, Spot (preemptible), committed and virtual-workstation (VWS) use separate quotas.</div>
+
+<table>
+<thead><tr>
+  <th>GPU</th><th>Machine series</th><th>Memory</th><th>Tier</th><th>Best for</th>
+  <th>Standard quota</th><th>Spot / preemptible quota</th><th>VWS</th><th>CPU quota?</th>
+</tr></thead>
+<tbody>
+<tr class="sec"><td colspan="9">FRONTIER: RACK-SCALE TRAINING AND INFERENCE</td></tr>
+<tr><td><span class="gpu">Vera Rubin</span><br><span class="arch">Rubin · VR200</span></td><td>A5X</td><td>288 GB HBM4</td><td><span class="tier t-front">FRONTIER</span></td><td>Next-gen trillion-parameter training, large-scale reasoning inference</td><td class="na">Not available</td><td class="mono">PREEMPTIBLE_NVIDIA_VR200_METAL_GPUS</td><td class="na">—</td><td>No</td></tr>
+<tr><td><span class="gpu">GB300</span><br><span class="arch">Blackwell Ultra + Grace</span></td><td>A4X Max</td><td>288 GB HBM3e</td><td><span class="tier t-front">FRONTIER</span></td><td>Frontier LLM training, high-throughput reasoning and agentic inference (NVL72)</td><td class="na">Not available</td><td class="mono">PREEMPTIBLE_NVIDIA_GB300_GPUS</td><td class="na">—</td><td>No</td></tr>
+<tr><td><span class="gpu">GB200</span><br><span class="arch">Blackwell + Grace</span></td><td>A4X</td><td>186 GB HBM3e</td><td><span class="tier t-front">FRONTIER</span></td><td>Very large model training, MoE models, rack-scale NVLink workloads</td><td class="na">Not available</td><td class="mono">PREEMPTIBLE_NVIDIA_GB200_GPUS</td><td class="na">—</td><td>No</td></tr>
+<tr><td><span class="gpu">B200</span><br><span class="arch">Blackwell</span></td><td>A4</td><td>180 GB HBM3e</td><td><span class="tier t-front">FRONTIER</span></td><td>Large-model pre-training and fine-tuning, high-volume LLM serving</td><td class="na">Not available</td><td class="mono">PREEMPTIBLE_NVIDIA_B200_GPUS</td><td class="na">—</td><td>No</td></tr>
+
+<tr class="sec"><td colspan="9">LARGE-SCALE TRAINING</td></tr>
+<tr><td><span class="gpu">H200</span><br><span class="arch">Hopper</span></td><td>A3 Ultra</td><td>141 GB HBM3e</td><td><span class="tier t-train">TRAINING</span></td><td>Training and serving 70B+ models; more memory than H100 for long contexts</td><td class="na">Not available</td><td class="mono">PREEMPTIBLE_NVIDIA_H200_GPUS</td><td class="na">—</td><td>No</td></tr>
+<tr><td><span class="gpu">H100 Mega</span><br><span class="arch">Hopper</span></td><td>A3 Mega</td><td>80 GB HBM3</td><td><span class="tier t-train">TRAINING</span></td><td>Multi-node distributed training (more GPU-to-GPU network bandwidth)</td><td class="mono">GPU_FAMILY:NVIDIA_H100_MEGA</td><td class="mono">PREEMPTIBLE_NVIDIA_H100_MEGA_GPUS</td><td class="na">—</td><td>No</td></tr>
+<tr><td><span class="gpu">H100</span><br><span class="arch">Hopper</span></td><td>A3 High · A3 Edge</td><td>80 GB HBM3</td><td><span class="tier t-train">TRAINING</span></td><td>LLM training and fine-tuning, high-throughput inference</td><td class="mono">GPU_FAMILY:NVIDIA_H100</td><td class="mono">PREEMPTIBLE_NVIDIA_H100_GPUS</td><td class="na">—</td><td>No</td></tr>
+<tr><td><span class="gpu">A100 80GB</span><br><span class="arch">Ampere</span></td><td>A2 Ultra</td><td>80 GB HBM2e</td><td><span class="tier t-train">TRAINING</span></td><td>Training mid-to-large models, big-batch inference, HPC</td><td class="mono">NVIDIA_A100_80GB_GPUS</td><td class="mono">PREEMPTIBLE_NVIDIA_A100_80GB_GPUS</td><td class="na">—</td><td>No*</td></tr>
+<tr><td><span class="gpu">A100 40GB</span><br><span class="arch">Ampere</span></td><td>A2 Standard</td><td>40 GB HBM2</td><td><span class="tier t-train">TRAINING</span></td><td>Fine-tuning 7–13B models, classic deep learning, HPC, MIG partitioning</td><td class="mono">NVIDIA_A100_GPUS</td><td class="mono">PREEMPTIBLE_NVIDIA_A100_GPUS</td><td class="na">—</td><td>No*</td></tr>
+
+<tr class="sec"><td colspan="9">INFERENCE · GRAPHICS · COST-EFFECTIVE</td></tr>
+<tr><td><span class="gpu">RTX PRO 6000</span><br><span class="arch">Blackwell</span></td><td>G4</td><td>96 GB GDDR7</td><td><span class="tier t-inf">INFERENCE</span></td><td>Mid-size LLM inference, rendering, simulation, cloud workstations</td><td class="mono">GPU_FAMILY:NVIDIA_RTX_PRO_6000</td><td class="mono">PREEMPTIBLE_NVIDIA_RTX_PRO_6000_GPUS</td><td>Yes</td><td>No</td></tr>
+<tr><td><span class="gpu">L4</span><br><span class="arch">Ada Lovelace</span></td><td>G2</td><td>24 GB GDDR6</td><td><span class="tier t-inf">INFERENCE</span></td><td>Cheap, efficient serving of 7–13B models, video, image generation; T4's successor</td><td class="mono">GPU_FAMILY:NVIDIA_L4</td><td class="mono">PREEMPTIBLE_NVIDIA_L4_GPUS</td><td>Yes</td><td>No</td></tr>
+<tr class="you"><td><span class="gpu">T4</span><span class="badge">THIS DEMO</span><br><span class="arch">Turing</span></td><td>N1</td><td>16 GB GDDR6</td><td><span class="tier t-legacy">LEGACY</span></td><td>Lowest-cost inference for small LLMs (gemma3:4b), demos, light ML<br><span class="warn">⚠ End of support: Aug 1, 2027</span></td><td class="mono">NVIDIA_T4_GPUS</td><td class="mono">PREEMPTIBLE_NVIDIA_T4_GPUS</td><td>Yes</td><td><b>Yes</b> (N1)</td></tr>
+<tr><td><span class="gpu">V100</span><br><span class="arch">Volta</span></td><td>N1</td><td>16 GB HBM2</td><td><span class="tier t-legacy">LEGACY</span></td><td>Older training and HPC workloads; prefer A100 or L4 for new work</td><td class="mono">NVIDIA_V100_GPUS</td><td class="mono">PREEMPTIBLE_NVIDIA_V100_GPUS</td><td class="na">—</td><td><b>Yes</b> (N1)</td></tr>
+<tr><td><span class="gpu">P4</span><br><span class="arch">Pascal</span></td><td>N1</td><td>8 GB GDDR5</td><td><span class="tier t-legacy">LEGACY</span></td><td>Light inference, video transcoding, remote desktops<br><span class="warn">⚠ End of support: Aug 1, 2027</span></td><td class="mono">NVIDIA_P4_GPUS</td><td class="mono">PREEMPTIBLE_NVIDIA_P4_GPUS</td><td>Yes</td><td><b>Yes</b> (N1)</td></tr>
+</tbody></table>
+
+<div class="notes">
+  <div class="card"><h3>QUOTA DIFFERENCES</h3><b>Committed</b> quota (<span class="mono">COMMITTED_NVIDIA_*_GPUS</span>) exists for every GPU. <b>VWS</b> quota (<span class="mono">*_VWS_GPUS</span>) only exists for RTX PRO 6000, L4, T4 and P4. Frontier GPUs and H200 have <b>no standard on-demand quota</b>, only Spot or committed.</div>
+  <div class="card"><h3>SPOT / PREEMPTIBLE RULE</h3>Until a project gets preemptible quota in a region, Spot GPUs use <b>standard</b> quota. After it's granted, Spot VMs <b>only</b> use preemptible quota and can't fall back. Your T4 Spot pool needs <span class="mono">PREEMPTIBLE_NVIDIA_T4_GPUS ≥ 1</span>.</div>
+  <div class="card"><h3>CPU QUOTA AND AVAILABILITY</h3>A5X, A4X Max, A4X, A4, A3, G4 and G2 need <b>only GPU quota</b>. *A2 needs only A100 quota. <b>N1 + T4/V100/P4</b> also uses CPU quota. Quota doesn't guarantee capacity: a zone can still be out of stock (<span class="mono">ZONE_RESOURCE_POOL_EXHAUSTED</span>).</div>
+</div>
+<div class="foot">Quota metrics, machine series, CPU-quota rules and end-of-support dates: docs.cloud.google.com/compute/resource-usage#gpu_quota. Memory, architecture and use cases are general NVIDIA/GCP specs; check the GPU machine-types page before buying. Compiled 2026-11-26.</div>
+</div></div></body></html>

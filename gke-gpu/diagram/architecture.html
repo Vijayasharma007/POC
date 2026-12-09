@@ -1,0 +1,221 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>GKE GPU Architecture</title>
+<style>
+  html,body{margin:0;background:#07060f}
+  svg{display:block}
+  text{font-family:"Ubuntu Sans","Noto Sans","DejaVu Sans",sans-serif;fill:#f2f1f8}
+  .mono{font-family:"Ubuntu Sans Mono","Noto Sans Mono","DejaVu Sans Mono",monospace}
+  .muted{fill:#a9a6c2}
+  .lbl{font-size:13px;letter-spacing:2px;fill:#a9a6c2;font-weight:600}
+  .h{font-size:21px;font-weight:700}
+  .s{font-size:15px;fill:#c9c6e0}
+  .chipt{font-size:13px;fill:#e6e4f5}
+</style></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1500" viewBox="0 0 1200 1500">
+  <defs>
+    <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/><stop offset=".5" stop-color="#3b82f6"/><stop offset="1" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="gradText" x1="0" x2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#c4b5fd"/><stop offset="1" stop-color="#67e8f9"/>
+    </linearGradient>
+    <linearGradient id="gpuGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#76b900"/><stop offset="1" stop-color="#3f7d00"/>
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="rgba(255,255,255,0.05)"/></pattern>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#93c5fd"/>
+    </marker>
+    <marker id="arrT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrP" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c4b5fd"/>
+    </marker>
+  </defs>
+
+  <!-- ===== Aurora background ===== -->
+  <rect width="1200" height="1500" fill="#07060f"/>
+  <g filter="url(#blur)" opacity=".75">
+    <circle cx="120" cy="120" r="330" fill="#6d28d9"/>
+    <circle cx="1120" cy="260" r="300" fill="#0369a1"/>
+    <circle cx="640" cy="1500" r="360" fill="#0f766e"/>
+    <circle cx="1080" cy="1150" r="220" fill="#9d174d" opacity=".7"/>
+    <circle cx="80" cy="1050" r="220" fill="#4338ca" opacity=".7"/>
+  </g>
+  <rect width="1200" height="1500" fill="url(#dots)"/>
+
+  <!-- ===== Title ===== -->
+  <text x="600" y="88" text-anchor="middle" font-size="46" font-weight="800" fill="url(#gradText)">Serving Open-Source LLMs on GKE GPUs</text>
+  <text x="600" y="130" text-anchor="middle" font-size="21" class="muted">Ollama  ·  NVIDIA T4 (Spot)  ·  Kubernetes Gateway API  ·  end-to-end</text>
+
+  <!-- ===== Clients ===== -->
+  <text x="600" y="182" text-anchor="middle" class="lbl">CLIENTS  ·  INTERNET</text>
+  <g>
+    <rect x="210" y="198" width="220" height="56" rx="28" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.18)"/>
+    <text x="320" y="232" text-anchor="middle" font-size="17" font-weight="600">Browser Chat UI</text>
+    <rect x="490" y="198" width="220" height="56" rx="28" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.18)"/>
+    <text x="600" y="232" text-anchor="middle" font-size="17" font-weight="600" class="mono">curl</text>
+    <rect x="770" y="198" width="220" height="56" rx="28" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.18)"/>
+    <text x="880" y="232" text-anchor="middle" font-size="17" font-weight="600">OpenAI SDK</text>
+  </g>
+  <g fill="none" stroke="#93c5fd" stroke-width="2.2">
+    <path d="M320,254 C320,280 600,272 600,296" marker-end="url(#arr)"/>
+    <path d="M600,254 L600,296" marker-end="url(#arr)"/>
+    <path d="M880,254 C880,280 600,272 600,296" marker-end="url(#arr)"/>
+  </g>
+
+  <!-- ===== Load balancer ===== -->
+  <rect x="230" y="302" width="740" height="112" rx="18" fill="rgba(59,130,246,.16)" stroke="#60a5fa" stroke-width="1.6"/>
+  <text x="600" y="340" text-anchor="middle" class="h">Google Cloud Global External Application Load Balancer</text>
+  <text x="600" y="368" text-anchor="middle" class="s">Public IP  ·  HTTP :80  ·  provisioned automatically by the GKE Gateway controller</text>
+  <text x="600" y="396" text-anchor="middle" class="s" fill="#93c5fd">GCPBackendPolicy → 300s timeout for long LLM responses</text>
+
+  <!-- LB -> Gateway -->
+  <path d="M600,414 L600,440 L250,440 L250,522" fill="none" stroke="#93c5fd" stroke-width="2.2" marker-end="url(#arr)"/>
+
+  <!-- ===== GKE cluster boundary ===== -->
+  <rect x="60" y="462" width="1080" height="780" rx="28" fill="rgba(255,255,255,.035)" stroke="url(#grad)" stroke-width="2" stroke-dasharray="10 7"/>
+  <text x="282" y="497" class="lbl" fill="#c4b5fd">GKE STANDARD CLUSTER  ·  ZONAL  ·  US-CENTRAL1</text>
+  <text x="1112" y="497" text-anchor="end" font-size="13" class="muted mono">--gateway-api=standard</text>
+
+  <!-- Gateway API row -->
+  <g>
+    <rect x="100" y="524" width="300" height="92" rx="16" fill="rgba(139,92,246,.18)" stroke="#a78bfa"/>
+    <text x="250" y="560" text-anchor="middle" class="h">Gateway</text>
+    <text x="250" y="590" text-anchor="middle" font-size="14" class="mono" fill="#ddd6fe">gke-l7-global-external-managed</text>
+
+    <rect x="450" y="524" width="300" height="92" rx="16" fill="rgba(139,92,246,.18)" stroke="#a78bfa"/>
+    <text x="600" y="560" text-anchor="middle" class="h">HTTPRoute</text>
+    <text x="600" y="590" text-anchor="middle" font-size="14" class="mono" fill="#ddd6fe">/   /api/*   /v1/*  → service</text>
+
+    <rect x="800" y="524" width="300" height="92" rx="16" fill="rgba(20,184,166,.16)" stroke="#2dd4bf"/>
+    <text x="950" y="560" text-anchor="middle" class="h">Service</text>
+    <text x="950" y="590" text-anchor="middle" font-size="14" class="mono" fill="#ccfbf1">ollama-service  :80 → 11434</text>
+  </g>
+  <g fill="none" stroke="#c4b5fd" stroke-width="2.2">
+    <path d="M400,570 L446,570" marker-end="url(#arrP)"/>
+    <path d="M750,570 L796,570" marker-end="url(#arrP)"/>
+  </g>
+
+  <!-- ===== default pool ===== -->
+  <rect x="100" y="664" width="280" height="220" rx="18" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.2)"/>
+  <text x="122" y="698" class="h" font-size="19">default-pool</text>
+  <text x="122" y="722" font-size="14" class="muted mono">e2-standard-2 · 1 node</text>
+  <g>
+    <rect x="122" y="742" width="236" height="40" rx="10" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.14)"/>
+    <text x="240" y="768" text-anchor="middle" font-size="14" class="s">kube-system pods</text>
+    <rect x="122" y="792" width="236" height="40" rx="10" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.14)"/>
+    <text x="240" y="818" text-anchor="middle" font-size="14" class="s">DNS · metrics · logging</text>
+  </g>
+  <text x="240" y="862" text-anchor="middle" font-size="12.5" class="muted">no GPU → cheap, always on</text>
+
+  <!-- ===== Cluster autoscaler ===== -->
+  <rect x="100" y="920" width="280" height="150" rx="18" fill="rgba(236,72,153,.13)" stroke="#f472b6"/>
+  <text x="240" y="956" text-anchor="middle" class="h" font-size="19">Cluster Autoscaler</text>
+  <text x="240" y="984" text-anchor="middle" font-size="14" class="s">GPU pool scales 0 ↔ 1</text>
+  <text x="240" y="1008" text-anchor="middle" font-size="13.5" class="s">creates a T4 node only when</text>
+  <text x="240" y="1028" text-anchor="middle" font-size="13.5" class="s">a pod requests</text>
+  <text x="240" y="1050" text-anchor="middle" font-size="13.5" class="mono" fill="#fbcfe8">nvidia.com/gpu: 1</text>
+  <path d="M380,995 L416,995" fill="none" stroke="#f472b6" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#arrP)"/>
+
+  <!-- ===== T4 GPU pool ===== -->
+  <rect x="420" y="664" width="690" height="550" rx="20" fill="rgba(118,185,0,.07)" stroke="#84cc16" stroke-width="1.6"/>
+  <text x="444" y="700" class="h">t4-pool  ·  n1-standard-4 + 1× NVIDIA T4</text>
+  <g>
+    <rect x="444" y="716" width="80" height="28" rx="14" fill="rgba(132,204,22,.18)" stroke="#a3e635"/>
+    <text x="484" y="735" text-anchor="middle" class="chipt">Spot VM</text>
+    <rect x="532" y="716" width="160" height="28" rx="14" fill="rgba(132,204,22,.18)" stroke="#a3e635"/>
+    <text x="612" y="735" text-anchor="middle" class="chipt">zones a · b · c · f</text>
+    <rect x="700" y="716" width="130" height="28" rx="14" fill="rgba(132,204,22,.18)" stroke="#a3e635"/>
+    <text x="765" y="735" text-anchor="middle" class="chipt">autoscale 0 ↔ 1</text>
+    <rect x="838" y="716" width="140" height="28" rx="14" fill="rgba(132,204,22,.18)" stroke="#a3e635"/>
+    <text x="908" y="735" text-anchor="middle" class="chipt">auto GPU driver</text>
+  </g>
+
+  <!-- Service -> Pod -->
+  <path d="M1030,616 L1030,786" fill="none" stroke="#5eead4" stroke-width="2.4" marker-end="url(#arrT)"/>
+
+  <!-- GPU chip -->
+  <g>
+    <rect x="450" y="792" width="270" height="230" rx="18" fill="rgba(0,0,0,.25)" stroke="rgba(163,230,53,.5)"/>
+    <g stroke="#a3e635" stroke-width="3" opacity=".8">
+      <line x1="530" y1="822" x2="530" y2="836"/><line x1="560" y1="822" x2="560" y2="836"/><line x1="590" y1="822" x2="590" y2="836"/><line x1="620" y1="822" x2="620" y2="836"/><line x1="650" y1="822" x2="650" y2="836"/>
+      <line x1="530" y1="938" x2="530" y2="952"/><line x1="560" y1="938" x2="560" y2="952"/><line x1="590" y1="938" x2="590" y2="952"/><line x1="620" y1="938" x2="620" y2="952"/><line x1="650" y1="938" x2="650" y2="952"/>
+      <line x1="496" y1="858" x2="510" y2="858"/><line x1="496" y1="887" x2="510" y2="887"/><line x1="496" y1="916" x2="510" y2="916"/>
+      <line x1="670" y1="858" x2="684" y2="858"/><line x1="670" y1="887" x2="684" y2="887"/><line x1="670" y1="916" x2="684" y2="916"/>
+    </g>
+    <rect x="510" y="836" width="160" height="102" rx="12" fill="url(#gpuGrad)" filter="url(#glow)"/>
+    <text x="590" y="880" text-anchor="middle" font-size="22" font-weight="800" fill="#0b1500">NVIDIA</text>
+    <text x="590" y="910" text-anchor="middle" font-size="26" font-weight="800" fill="#0b1500">T4</text>
+    <text x="585" y="984" text-anchor="middle" font-size="16" font-weight="600">16 GB VRAM · Turing</text>
+    <text x="585" y="1008" text-anchor="middle" font-size="14" class="muted">model loaded 100% on GPU</text>
+  </g>
+
+  <!-- Pod -->
+  <rect x="760" y="792" width="320" height="230" rx="18" fill="rgba(20,184,166,.13)" stroke="#2dd4bf" stroke-width="1.6"/>
+  <text x="784" y="828" class="h">Pod: ollama</text>
+  <g font-size="14.5" class="mono">
+    <text x="784" y="862" fill="#ccfbf1">image  ollama/ollama</text>
+    <text x="784" y="890" fill="#ccfbf1">model  gemma3:4b</text>
+    <text x="784" y="918" fill="#ccfbf1">limits nvidia.com/gpu: 1</text>
+    <text x="784" y="946" fill="#ccfbf1">KEEP_ALIVE=-1 (stay in VRAM)</text>
+    <text x="784" y="974" fill="#ccfbf1">API :11434  /api  /v1 (OpenAI)</text>
+  </g>
+  <text x="784" y="1004" font-size="13" class="muted">nodeSelector: gke-accelerator=nvidia-tesla-t4</text>
+  <!-- Pod -> GPU -->
+  <path d="M760,900 L724,900" fill="none" stroke="#a3e635" stroke-width="2.4" marker-end="url(#arrT)"/>
+  <text x="742" y="884" text-anchor="middle" font-size="12" fill="#bef264" font-weight="700">CUDA</text>
+
+  <!-- PVC + Disk -->
+  <path d="M920,1022 L920,1058" fill="none" stroke="#5eead4" stroke-width="2.2" marker-end="url(#arrT)"/>
+  <text x="932" y="1046" font-size="12.5" class="muted mono">mount /root/.ollama</text>
+  <rect x="760" y="1062" width="320" height="124" rx="16" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.25)"/>
+  <text x="784" y="1096" class="h" font-size="19">PVC  ollama-models-pvc</text>
+  <text x="784" y="1124" font-size="14" class="mono" fill="#e2e8f0">30Gi · ReadWriteOnce</text>
+  <text x="784" y="1150" font-size="14" class="mono" fill="#e2e8f0">storageClass standard-rwo</text>
+  <text x="784" y="1173" font-size="13" class="muted">strategy: Recreate</text>
+
+  <path d="M760,1124 L724,1124" fill="none" stroke="#cbd5e1" stroke-width="2.2" marker-end="url(#arr)"/>
+  <!-- disk icon -->
+  <g>
+    <rect x="450" y="1062" width="270" height="124" rx="16" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.25)"/>
+    <ellipse cx="500" cy="1092" rx="22" ry="8" fill="none" stroke="#93c5fd" stroke-width="2"/>
+    <path d="M478,1092 L478,1126 A22,8 0 0 0 522,1126 L522,1092" fill="none" stroke="#93c5fd" stroke-width="2"/>
+    <text x="540" y="1100" font-size="17" font-weight="700">Persistent Disk</text>
+    <text x="540" y="1124" font-size="13.5" class="s">pd-balanced (auto)</text>
+    <text x="470" y="1160" font-size="12.8" class="s">model downloaded once — survives</text>
+    <text x="470" y="1178" font-size="12.8" class="s">pod restarts &amp; Spot preemption</text>
+  </g>
+
+  <!-- ===== Stats tiles ===== -->
+  <g>
+    <rect x="60" y="1272" width="255" height="104" rx="18" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.16)"/>
+    <text x="187" y="1320" text-anchor="middle" font-size="34" font-weight="800" fill="url(#gradText)">~50 tok/s</text>
+    <text x="187" y="1352" text-anchor="middle" font-size="14" class="muted">gemma3:4b on one T4</text>
+
+    <rect x="335" y="1272" width="255" height="104" rx="18" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.16)"/>
+    <text x="462" y="1320" text-anchor="middle" font-size="34" font-weight="800" fill="url(#gradText)">~$0.30/hr</text>
+    <text x="462" y="1352" text-anchor="middle" font-size="14" class="muted">Spot GPU + cluster (est.)</text>
+
+    <rect x="610" y="1272" width="255" height="104" rx="18" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.16)"/>
+    <text x="737" y="1320" text-anchor="middle" font-size="34" font-weight="800" fill="url(#gradText)">0 ↔ 1</text>
+    <text x="737" y="1352" text-anchor="middle" font-size="14" class="muted">GPU nodes · scale to zero</text>
+
+    <rect x="885" y="1272" width="255" height="104" rx="18" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.16)"/>
+    <text x="1012" y="1320" text-anchor="middle" font-size="34" font-weight="800" fill="url(#gradText)">2 YAMLs</text>
+    <text x="1012" y="1352" text-anchor="middle" font-size="14" class="muted">ollama.yaml + gateway.yaml</text>
+  </g>
+
+  <!-- ===== Steps ===== -->
+  <rect x="60" y="1398" width="1080" height="52" rx="26" fill="rgba(139,92,246,.14)" stroke="rgba(167,139,250,.5)"/>
+  <text x="600" y="1430" text-anchor="middle" font-size="15.5" fill="#e9e5ff">
+    <tspan font-weight="700" fill="#c4b5fd">①</tspan> Create cluster   →   <tspan font-weight="700" fill="#c4b5fd">②</tspan> T4 Spot pool   →   <tspan font-weight="700" fill="#c4b5fd">③</tspan> apply ollama.yaml   →   <tspan font-weight="700" fill="#c4b5fd">④</tspan> apply gateway.yaml   →   <tspan font-weight="700" fill="#c4b5fd">⑤</tspan> curl / chat
+  </text>
+
+  <text x="600" y="1482" text-anchor="middle" font-size="14" class="muted">#Kubernetes  #GKE  #GoogleCloud  #GPU  #LLM  #Ollama  #MLOps  #GatewayAPI</text>
+</svg>
+</body></html>

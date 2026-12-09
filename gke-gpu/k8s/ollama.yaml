@@ -1,0 +1,92 @@
+# Ollama on a T4 GPU node: PVC (model storage) + Deployment + Service
+---
+# 1) PVC: a 30Gi persistent disk so the downloaded model survives pod restarts
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ollama-models-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce            # one node at a time (fine for 1 replica)
+  storageClassName: standard-rwo   # GKE default: balanced persistent disk
+  resources:
+    requests:
+      storage: 30Gi
+---
+# 2) Deployment: runs Ollama on the T4 GPU and pulls the model at startup
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate             # avoid two pods fighting over the RWO disk
+  selector:
+    matchLabels:
+      app: ollama
+  template:
+    metadata:
+      labels:
+        app: ollama
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-tesla-t4   # GKE label on T4 nodes
+      tolerations:                                          # GKE taints GPU nodes
+        - key: nvidia.com/gpu
+          operator: Equal
+          value: present
+          effect: NoSchedule
+      containers:
+        - name: ollama
+          image: ollama/ollama:latest
+          ports:
+            - containerPort: 11434
+          env:
+            - name: OLLAMA_HOST
+              value: "0.0.0.0"
+            - name: OLLAMA_KEEP_ALIVE
+              value: "-1"      # keep the model loaded in GPU memory
+            - name: MODEL
+              value: "gemma3:4b"
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              ollama serve &
+              until ollama list >/dev/null 2>&1; do sleep 1; done
+              ollama pull "$MODEL"
+              wait
+          resources:
+            requests:
+              cpu: "2"
+              memory: "8Gi"
+              nvidia.com/gpu: 1
+            limits:
+              memory: "12Gi"
+              nvidia.com/gpu: 1     # <- request 1 T4 GPU
+          volumeMounts:
+            - name: ollama-data
+              mountPath: /root/.ollama   # Ollama stores models here
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 11434
+            periodSeconds: 10
+      volumes:
+        - name: ollama-data
+          persistentVolumeClaim:
+            claimName: ollama-models-pvc
+---
+# 3) Service: internal ClusterIP; the Gateway sends traffic here
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama-service
+spec:
+  type: ClusterIP
+  selector:
+    app: ollama
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 11434

@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GKE Ollama Chat</title>
+<style>
+  :root {
+    --bg: #07060f;
+    --glass: rgba(255,255,255,0.055);
+    --glass-strong: rgba(255,255,255,0.09);
+    --stroke: rgba(255,255,255,0.12);
+    --text: #f2f1f8; --muted: #a9a6c2;
+    --violet: #8b5cf6; --blue: #3b82f6; --teal: #14b8a6; --pink: #ec4899;
+    --grad: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 50%, #14b8a6 100%);
+    --code: rgba(0,0,0,0.45); --err: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.6 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         display: flex; overflow: hidden; position: relative; }
+
+  /* ---------- Aurora background ---------- */
+  .aurora { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+            background: radial-gradient(ellipse at 50% 120%, #1b1240 0%, transparent 60%), var(--bg); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; mix-blend-mode: screen; will-change: transform; }
+  .b1 { width: 55vw; height: 55vw; left: -12vw; top: -18vw; background: radial-gradient(circle, #7c3aed, transparent 65%); animation: drift1 22s ease-in-out infinite alternate; }
+  .b2 { width: 50vw; height: 50vw; right: -14vw; top: -10vw; background: radial-gradient(circle, #0ea5e9, transparent 65%); animation: drift2 26s ease-in-out infinite alternate; }
+  .b3 { width: 45vw; height: 45vw; left: 25vw; bottom: -22vw; background: radial-gradient(circle, #14b8a6, transparent 65%); animation: drift3 30s ease-in-out infinite alternate; }
+  .b4 { width: 30vw; height: 30vw; right: 8vw; bottom: 5vw; background: radial-gradient(circle, #db2777, transparent 65%); opacity: .35; animation: drift1 34s ease-in-out infinite alternate-reverse; }
+  @keyframes drift1 { to { transform: translate(14vw, 10vw) scale(1.15); } }
+  @keyframes drift2 { to { transform: translate(-12vw, 14vw) scale(0.9); } }
+  @keyframes drift3 { to { transform: translate(-10vw, -12vw) scale(1.2); } }
+  /* faint dot grid + grain for depth */
+  .aurora::after { content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px); background-size: 26px 26px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%); }
+  @media (prefers-reduced-motion: reduce) { .blob { animation: none; } }
+
+  aside, main { position: relative; z-index: 1; }
+
+  /* ---------- Sidebar (glass) ---------- */
+  aside { width: 280px; margin: 12px 0 12px 12px; padding: 16px; display: flex; flex-direction: column; gap: 14px;
+          background: var(--glass); border: 1px solid var(--stroke); border-radius: 20px;
+          backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%);
+          box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+  .brand { font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .brand .logo { width: 30px; height: 30px; border-radius: 9px; background: var(--grad); display: grid; place-items: center;
+                 font-size: 15px; box-shadow: 0 0 18px rgba(139,92,246,.6); }
+  .brand .name { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-left: auto; transition: .3s; }
+  .brand .dot.ok { background: #22c55e; box-shadow: 0 0 10px #22c55e; } .brand .dot.bad { background: var(--err); box-shadow: 0 0 10px var(--err); }
+  button { font: inherit; cursor: pointer; }
+  .btn { background: var(--glass); color: var(--text); border: 1px solid var(--stroke); border-radius: 12px; padding: 10px 12px; text-align: left; transition: .2s; }
+  .btn:hover { background: var(--glass-strong); border-color: rgba(139,92,246,.6); box-shadow: 0 0 16px rgba(139,92,246,.25); }
+  .btn.primary { background: var(--grad); border: none; font-weight: 600; box-shadow: 0 6px 20px rgba(59,130,246,.35); }
+  .btn.primary:hover { filter: brightness(1.1); }
+  label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 6px; }
+  input, select, textarea { font: inherit; color: var(--text); background: rgba(0,0,0,.25); border: 1px solid var(--stroke); border-radius: 10px; width: 100%; padding: 9px 11px; outline: none; transition: .2s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(139,92,246,.25); }
+  select option { background: #15122b; }
+  .presets { display: flex; gap: 6px; margin-top: 8px; }
+  .presets button { flex: 1; font-size: 12px; padding: 6px; border-radius: 8px; border: 1px solid var(--stroke); background: transparent; color: var(--muted); transition: .2s; }
+  .presets button:hover { color: var(--text); border-color: var(--teal); background: rgba(20,184,166,.12); }
+  .status { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .spacer { flex: 1; }
+  .foot { font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--stroke); border-radius: 999px; padding: 2px 8px; background: rgba(255,255,255,.04); }
+
+  /* ---------- Main ---------- */
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  header { padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  header .model { font-weight: 600; padding: 6px 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--stroke); backdrop-filter: blur(12px); }
+  header .stats { font-size: 12px; color: var(--muted); padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--stroke); }
+  header .stats:empty { display: none; }
+  #chat { flex: 1; overflow-y: auto; padding: 10px 0 24px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+  .wrap { max-width: 800px; margin: 0 auto; padding: 0 20px; }
+
+  .empty { text-align: center; color: var(--muted); margin-top: 14vh; animation: rise .7s ease both; }
+  .empty .orb { width: 74px; height: 74px; margin: 0 auto 18px; border-radius: 50%; background: var(--grad);
+                box-shadow: 0 0 40px rgba(139,92,246,.7), 0 0 90px rgba(20,184,166,.35); animation: pulse 4s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.08); box-shadow: 0 0 60px rgba(139,92,246,.9), 0 0 120px rgba(20,184,166,.5); } }
+  .empty h1 { font-size: 34px; margin: 0 0 6px; font-weight: 700;
+              background: linear-gradient(90deg, #fff, #c4b5fd, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 28px auto 0; max-width: 620px; }
+  .suggest button { background: var(--glass); border: 1px solid var(--stroke); color: var(--text); border-radius: 14px; padding: 14px 16px; text-align: left;
+                    backdrop-filter: blur(14px); transition: .25s; }
+  .suggest button:hover { transform: translateY(-2px); border-color: rgba(139,92,246,.7); box-shadow: 0 8px 26px rgba(139,92,246,.25); }
+
+  .msg { margin: 0 0 22px; display: flex; gap: 12px; animation: rise .35s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  .msg.user { justify-content: flex-end; }
+  .msg.user .bubble { background: var(--grad); padding: 10px 16px; border-radius: 18px 18px 4px 18px; max-width: 75%; white-space: pre-wrap;
+                      box-shadow: 0 6px 22px rgba(59,130,246,.3); }
+  .avatar { width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; background: var(--grad); display: grid; place-items: center; font-size: 15px;
+            box-shadow: 0 0 14px rgba(139,92,246,.5); }
+  .msg.bot .bubble { flex: 1; min-width: 0; background: var(--glass); border: 1px solid var(--stroke); border-radius: 4px 18px 18px 18px; padding: 12px 16px;
+                     backdrop-filter: blur(16px); }
+  .msg.bot .bubble p { margin: 0 0 10px; } .msg.bot .bubble p:last-child { margin-bottom: 0; }
+  .msg.err .bubble { color: var(--err); border-color: rgba(248,113,113,.4); }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 8px; }
+  pre { background: var(--code); border: 1px solid var(--stroke); border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 13px; }
+  code { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Menlo, monospace; }
+  :not(pre) > code { background: rgba(139,92,246,.18); padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+  .cursor::after { content: "▍"; animation: blink 1s infinite; color: #c4b5fd; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---------- Composer (frosted) ---------- */
+  .composer { padding: 6px 0 18px; }
+  .box { position: relative; background: rgba(20,16,40,.55); border: 1px solid var(--stroke); border-radius: 26px; display: flex; align-items: flex-end;
+         padding: 8px 8px 8px 20px; gap: 8px; backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%);
+         box-shadow: 0 10px 40px rgba(0,0,0,.4); transition: .25s; }
+  .box:focus-within { border-color: rgba(139,92,246,.7); box-shadow: 0 0 0 4px rgba(139,92,246,.18), 0 10px 40px rgba(0,0,0,.4); }
+  .box textarea { background: transparent; border: none; box-shadow: none; resize: none; max-height: 200px; padding: 9px 0; }
+  .send { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--grad); color: #fff; font-size: 18px; flex-shrink: 0;
+          box-shadow: 0 4px 18px rgba(139,92,246,.55); transition: .2s; }
+  .send:hover { transform: scale(1.07); }
+  .hint { text-align: center; font-size: 11px; color: var(--muted); margin-top: 10px; }
+
+  @media (max-width: 760px) { aside { display: none; } .suggest { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="aurora"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+
+<aside>
+  <div class="brand"><span class="logo">✦</span><span class="name">GKE Ollama Chat</span><span id="dot" class="dot" title="connection"></span></div>
+  <button class="btn primary" id="newChat">＋ New chat</button>
+
+  <div>
+    <label for="endpoint">Endpoint</label>
+    <input id="endpoint" placeholder="http://localhost:8888">
+    <div class="presets">
+      <button id="pLocal" title="kubectl port-forward">localhost</button>
+      <button id="pGw" title="Paste Gateway IP">Gateway IP</button>
+    </div>
+  </div>
+
+  <div>
+    <label for="model">Model</label>
+    <select id="model"><option>gemma3:4b</option></select>
+  </div>
+
+  <div>
+    <label for="system">System prompt (optional)</label>
+    <textarea id="system" rows="3" placeholder="You are a helpful assistant."></textarea>
+  </div>
+
+  <button class="btn" id="connect">⟳ Connect / refresh models</button>
+  <div class="status" id="status">Not connected</div>
+
+  <div class="spacer"></div>
+  <div class="foot"><span class="chip">GKE</span><span class="chip">NVIDIA T4</span><span class="chip">Ollama</span><span class="chip">Gateway API</span></div>
+</aside>
+
+<main>
+  <header>
+    <span class="model" id="hdrModel">gemma3:4b</span>
+    <span class="stats" id="stats"></span>
+  </header>
+
+  <div id="chat"><div class="wrap" id="msgs"></div></div>
+
+  <div class="composer"><div class="wrap">
+    <div class="box">
+      <textarea id="input" rows="1" placeholder="Message the model…"></textarea>
+      <button class="send" id="send" title="Send">↑</button>
+    </div>
+    <div class="hint">Enter to send · Shift+Enter for a new line · Answers come from your Ollama on GKE</div>
+  </div></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+let history = [];          // [{role, content}]
+let controller = null;     // AbortController while streaming
+
+$('endpoint').value = store.get('endpoint', 'http://localhost:11434');
+$('system').value   = store.get('system', '');
+
+const base = () => $('endpoint').value.trim().replace(/\/+$/, '');
+
+function setStatus(text, ok) {
+  $('status').textContent = text;
+  $('dot').className = 'dot' + (ok === true ? ' ok' : ok === false ? ' bad' : '');
+}
+
+// ---------- connect & list models ----------
+async function connect() {
+  store.set('endpoint', $('endpoint').value);
+  setStatus('Connecting to ' + base() + ' …');
+  try {
+    const r = await fetch(base() + '/api/tags');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    const names = (data.models || []).map(m => m.name);
+    const prev = store.get('model', $('model').value);
+    $('model').innerHTML = names.map(n => `<option>${n}</option>`).join('') || '<option>(no models)</option>';
+    if (names.includes(prev)) $('model').value = prev;
+    $('hdrModel').textContent = $('model').value;
+    setStatus(`Connected · ${names.length} model(s) · ${base()}`, true);
+  } catch (e) {
+    setStatus('Cannot reach ' + base() + ' — ' + e.message + '. Is port-forward / Gateway up?', false);
+  }
+}
+
+// ---------- tiny markdown (code blocks, inline code, bold, lists) ----------
+function esc(s) { return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function md(src) {
+  const parts = src.split(/```/);
+  return parts.map((part, i) => {
+    if (i % 2 === 1) {                       // code block
+      const nl = part.indexOf('\n');
+      const code = nl >= 0 ? part.slice(nl + 1) : part;
+      return `<pre><code>${esc(code.replace(/\n$/, ''))}</code></pre>`;
+    }
+    return esc(part)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/^#{1,6}\s+(.*)$/gm, '<strong>$1</strong>')
+      .replace(/^\s*[-*]\s+(.*)$/gm, '• $1')
+      .split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+  }).join('');
+}
+
+// put the blinking cursor inside the last paragraph so it follows the text
+function withCursor(html) {
+  const c = '<span class="cursor"></span>';
+  return html.endsWith('</p>') ? html.slice(0, -4) + c + '</p>' : html + c;
+}
+
+// ---------- rendering ----------
+function renderEmpty() {
+  $('msgs').innerHTML = `
+    <div class="empty">
+      <div class="orb"></div>
+      <h1>What can I help with?</h1>
+      <div>Running on an NVIDIA T4 in GKE, served by Ollama</div>
+      <div class="suggest">
+        <button>Explain Kubernetes to a 10-year-old</button>
+        <button>What is a GPU and why do LLMs need it?</button>
+        <button>Write a Python function to reverse a string</button>
+        <button>Give me 3 tips for reducing cloud costs</button>
+      </div>
+    </div>`;
+  $('msgs').querySelectorAll('.suggest button').forEach(b =>
+    b.onclick = () => { $('input').value = b.textContent; send(); });
+}
+
+function addMsg(role, html, cls = '') {
+  if ($('msgs').querySelector('.empty')) $('msgs').innerHTML = '';
+  const div = document.createElement('div');
+  div.className = `msg ${role} ${cls}`;
+  div.innerHTML = (role === 'bot' ? '<div class="avatar">✦</div>' : '') + `<div class="bubble">${html}</div>`;
+  $('msgs').appendChild(div);
+  scroll();
+  return div.querySelector('.bubble');
+}
+const scroll = () => { const c = $('chat'); c.scrollTop = c.scrollHeight; };
+
+// ---------- send & stream ----------
+async function send() {
+  if (controller) { controller.abort(); return; }        // button acts as Stop
+  const text = $('input').value.trim();
+  if (!text) return;
+  $('input').value = ''; autosize();
+
+  addMsg('user', esc(text));
+  history.push({ role: 'user', content: text });
+
+  const bubble = addMsg('bot', '<span class="cursor"></span>');
+  const messages = [];
+  const sys = $('system').value.trim();
+  store.set('system', sys);
+  if (sys) messages.push({ role: 'system', content: sys });
+  messages.push(...history);
+
+  controller = new AbortController();
+  $('send').textContent = '■'; $('send').title = 'Stop';
+  const model = $('model').value;
+  store.set('model', model);
+  let answer = '', metaHtml = '';
+  const t0 = performance.now();
+
+  try {
+    const r = await fetch(base() + '/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages, stream: true }),
+      signal: controller.signal
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
+
+    // Ollama streams NDJSON: one JSON object per line
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+        if (!line) continue;
+        const j = JSON.parse(line);
+        if (j.error) throw new Error(j.error);
+        if (j.message?.content) {
+          answer += j.message.content;
+          bubble.innerHTML = withCursor(md(answer));
+          scroll();
+        }
+        if (j.done) {
+          const tps = j.eval_count && j.eval_duration ? (j.eval_count / (j.eval_duration / 1e9)).toFixed(1) : '?';
+          const secs = ((performance.now() - t0) / 1000).toFixed(1);
+          $('stats').textContent = `${j.eval_count ?? '?'} tokens · ${tps} tok/s · ${secs}s`;
+          metaHtml = `<div class="meta">⚡ ${tps} tok/s · ${secs}s · ${model}</div>`;
+        }
+      }
+    }
+    bubble.innerHTML = md(answer || '(empty response)') + metaHtml;
+    history.push({ role: 'assistant', content: answer });
+    setStatus(`Connected · ${base()}`, true);
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      bubble.innerHTML = md(answer) + '<div class="meta">⏹ stopped</div>';
+      if (answer) history.push({ role: 'assistant', content: answer });
+    } else {
+      bubble.parentElement.classList.add('err');
+      bubble.innerHTML = '⚠️ ' + esc(e.message) +
+        '<div class="meta">Check the endpoint, that the pod is Running, and (for browsers) CORS — see README.</div>';
+      history.pop();                         // drop the failed user turn
+      setStatus('Error talking to ' + base(), false);
+    }
+  } finally {
+    controller = null;
+    $('send').textContent = '↑'; $('send').title = 'Send';
+  }
+}
+
+// ---------- UI wiring ----------
+function autosize() { const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 200) + 'px'; }
+$('input').addEventListener('input', autosize);
+$('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+$('send').onclick = send;
+$('connect').onclick = connect;
+$('newChat').onclick = () => { if (controller) controller.abort(); history = []; $('stats').textContent = ''; renderEmpty(); };
+$('model').onchange = () => { $('hdrModel').textContent = $('model').value; store.set('model', $('model').value); };
+$('pLocal').onclick = () => { $('endpoint').value = 'http://localhost:11434'; connect(); };
+$('pGw').onclick = () => {
+  const ip = prompt('Gateway IP (kubectl get gateway ollama-gateway -n ollama):', store.get('gwip', ''));
+  if (ip) { store.set('gwip', ip.trim()); $('endpoint').value = 'http://' + ip.trim().replace(/^https?:\/\//, ''); connect(); }
+};
+$('endpoint').addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
+
+renderEmpty();
+connect();
+</script>
+</body>
+</html>

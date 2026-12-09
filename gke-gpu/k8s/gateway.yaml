@@ -1,0 +1,39 @@
+# Expose Ollama to the internet with the GKE Gateway API
+---
+# 1) Gateway: GKE creates a Global External Application Load Balancer (public IP)
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ollama-gateway
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+---
+# 2) HTTPRoute: sends all traffic from the Gateway to ollama-service
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ollama-route
+spec:
+  parentRefs:
+    - name: ollama-gateway
+  rules:
+    - backendRefs:
+        - name: ollama-service
+          port: 80
+---
+# 3) Backend policy: the LB's default timeout is 30s, too short for LLM answers
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: ollama-timeout
+spec:
+  default:
+    timeoutSec: 300
+  targetRef:
+    group: ""
+    kind: Service
+    name: ollama-service
